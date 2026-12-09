@@ -60,4 +60,5 @@ defmodule ProcaWeb.Resolvers.Loader do
   defp schema(:campaign), do: Proca.Campaign
   defp schema(:org), do: Proca.Org
   defp schema(:action_page), do: Proca.ActionPage
+  defp schema(:target), do: Proca.Target
 end

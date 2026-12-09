@@ -31,7 +31,7 @@ defmodule ProcaWeb.Schema do
     import_fields(:user_queries)
     import_fields(:org_queries)
     import_fields(:application_queries)
-    # import_fields(:target_queries)
+    import_fields(:target_queries)
   end
 
   mutation do

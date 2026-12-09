@@ -105,21 +105,28 @@ defmodule Proca.Target do
     change = Target.changeset(record, input)
 
     case input[:emails] do
-      nil ->
-        change
-
-      emails ->
-        emails =
-          for input <- emails do
-            case Enum.find(record.emails, fn %{email: e} -> e == input.email end) do
-              %TargetEmail{} = te -> TargetEmail.changeset(te, input)
-              nil -> TargetEmail.changeset(%TargetEmail{}, input)
-            end
-          end
-
-        put_assoc(change, :emails, emails)
+      nil -> change
+      emails -> put_assoc(change, :emails, merge_emails(record.emails, emails))
     end
   end
+
+  # Match emails by address: the ones in input are added or updated (including
+  # status), the existing ones missing from input are kept as they are.
+  defp merge_emails(existing, input) do
+    updated =
+      for attrs <- input do
+        case Enum.find(existing, &(normalize(&1.email) == normalize(attrs.email))) do
+          %TargetEmail{} = te -> TargetEmail.changeset(te, attrs)
+          nil -> TargetEmail.changeset(%TargetEmail{}, attrs)
+        end
+      end
+
+    addresses = for attrs <- input, do: normalize(attrs.email)
+
+    Enum.reject(existing, &(normalize(&1.email) in addresses)) ++ updated
+  end
+
+  defp normalize(email), do: email |> String.downcase() |> String.trim()
 
   # ponytail: disable on the FIRST soft bounce for now - Mailjet reputation is at
   # risk (30% soft bounce rate); raise the threshold once the rate recovers, the
@@ -152,8 +159,7 @@ defmodule Proca.Target do
       "Soft bounce ##{count} for target email #{target_email.email}: #{params[:error] || "no reason given"}"
     )
 
-    status =
-      if count >= @max_soft_bounces, do: :bounce, else: target_email.email_status
+    status = if count >= @max_soft_bounces, do: :bounce, else: target_email.email_status
 
     Repo.update!(
       change(target_email,

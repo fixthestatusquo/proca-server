@@ -18,7 +18,8 @@ defmodule Proca.Auth do
   defstruct user: nil, staffer: nil
 
   alias Proca.Auth
-  alias Proca.{Org, Campaign, ActionPage, Staffer}
+  alias Proca.{ActionPage, Campaign, Org, Staffer}
+  alias Proca.Target
   alias Proca.Users.User
 
   def get_for_user(org = %Org{}, user = %User{}) when not is_nil(user) do
@@ -31,6 +32,13 @@ defmodule Proca.Auth do
 
   def get_for_user(%ActionPage{org_id: owner_id}, user = %User{}) when not is_nil(user) do
     %Auth{user: user, staffer: Staffer.one(user: user, org: %Org{id: owner_id})}
+  end
+
+  # auth of a target is the auth of the org leading its campaign; the campaign
+  # must be preloaded on the target
+  def get_for_user(%Target{campaign: %Campaign{org_id: lead_id}}, user = %User{})
+      when not is_nil(user) do
+    %Auth{user: user, staffer: Staffer.one(user: user, org: %Org{id: lead_id})}
   end
 
   def get_for_user(_, user = %User{}) when not is_nil(user) do

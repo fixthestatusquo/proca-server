@@ -3,10 +3,10 @@ defmodule ProcaWeb.TargetsTest do
 
   import Proca.StoryFactory, only: [red_story: 0]
 
-  alias ProcaWeb.Resolvers.Target
+  alias Proca.Action.{Message, MessageContent}
   alias Proca.Campaign
   alias Proca.Factory
-  alias Proca.Action.{Message, MessageContent}
+  alias ProcaWeb.Resolvers.Target
 
   setup do
     red_story()
@@ -64,6 +64,47 @@ defmodule ProcaWeb.TargetsTest do
                %{targets: targets, outdated_targets: :disable, campaign_id: red_campaign.id},
                nil
              )
+  end
+
+  test "upsert keeps the emails that are not listed in input", %{
+    red_campaign: red_campaign
+  } do
+    assert {:ok, [target]} =
+             Target.upsert_targets(
+               nil,
+               %{
+                 campaign_id: red_campaign.id,
+                 targets: [
+                   %{
+                     external_id: "keep-1",
+                     name: "Keep",
+                     emails: [%{email: "one@example.org"}, %{email: "two@example.org"}]
+                   }
+                 ]
+               },
+               nil
+             )
+
+    assert length(target.emails) == 2
+
+    assert {:ok, [target]} =
+             Target.upsert_targets(
+               nil,
+               %{
+                 campaign_id: red_campaign.id,
+                 targets: [
+                   %{external_id: "keep-1", emails: [%{email: "one@example.org"}]}
+                 ]
+               },
+               nil
+             )
+
+    target = Proca.Target.one(id: target.id, preload: [:emails])
+
+    assert Enum.sort(Enum.map(target.emails, & &1.email)) == [
+             "one@example.org",
+             "two@example.org"
+           ]
   end
 
   test "adds and update targets to campaign", %{
@@ -136,7 +177,10 @@ defmodule ProcaWeb.TargetsTest do
     target = Enum.find(red_camp.targets, fn %{external_id: x} -> x == "t1" end)
 
     assert target.name == "Updated Test Target"
-    assert Enum.count(target.emails) == 1
-    assert [%{email_status: :unsub} | _] = target.emails
+    # emails merge by address: the one not listed in input is kept
+    assert Enum.sort(Enum.map(target.emails, & &1.email)) ==
+             ["test@html.123", "test@html.1234"]
+
+    assert Enum.find(target.emails, &(&1.email == "test@html.123")).email_status == :unsub
   end
 end

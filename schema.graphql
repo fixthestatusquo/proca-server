@@ -156,6 +156,15 @@ type RootQueryType {
 
   "Get application info"
   application: Application
+
+  "Get one MTT target of a campaign, by id or external_id"
+  target(
+    "Get by target id"
+    id: String
+
+    "Get by target external_id"
+    externalId: String
+  ): Target
 }
 
 type RootMutationType {
@@ -657,6 +666,22 @@ type RootMutationType {
   ): [PrivateTarget]!
 
   """
+  Update one target of a campaign. Address it by id or external_id.
+  Emails are merged by address, not replaced: listed emails are added or
+  updated (including their status), unlisted ones are left untouched.
+  """
+  updateTarget(
+    "Target id"
+    id: String
+
+    "Target external_id"
+    externalId: String
+
+    "Target attributes to change"
+    input: TargetUpdateInput!
+  ): PrivateTarget!
+
+  """
   Add a transactional email setting for a role on an org, a campaign
   (campaignName) or an action page (actionPageId). The campaign or page
   must belong to the org. Fails if the role is already set there; use
@@ -827,6 +852,9 @@ type Application {
 input TargetEmailInput {
   "Email of target"
   email: String!
+
+  "The status of email (normal or bouncing etc)"
+  emailStatus: EmailStatus
 }
 
 type TargetEmail {
@@ -857,6 +885,27 @@ input TargetInput {
   fields: Json
 
   "Email list of this target"
+  emails: [TargetEmailInput!]
+}
+
+input TargetUpdateInput {
+  "Name of target"
+  name: String
+
+  "Locale of this target (in which language do they read emails?)"
+  locale: String
+
+  "Area of the target"
+  area: String
+
+  "Custom fields, stringified json"
+  fields: Json
+
+  """
+  Email list of this target. Emails are matched by address: the ones listed
+  are added or updated (including their status), the ones not listed are left
+  untouched. To retire an email set its emailStatus to INACTIVE.
+  """
   emails: [TargetEmailInput!]
 }
 

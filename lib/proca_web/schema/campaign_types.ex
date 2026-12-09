@@ -5,8 +5,8 @@ defmodule ProcaWeb.Schema.CampaignTypes do
 
   use Absinthe.Schema.Notation
   import ProcaWeb.Resolvers.AuthNotation
-  alias ProcaWeb.Resolvers
   alias Proca.Auth
+  alias ProcaWeb.Resolvers
 
   object :campaign_queries do
     # XXX this works as search function
@@ -48,7 +48,7 @@ defmodule ProcaWeb.Schema.CampaignTypes do
       @desc "Get by name"
       arg(:name, :string)
 
-      load(:campaign, by: [:id, :name], preload: [:org, :targets])
+      load(:campaign, by: [:id, :name], preload: [:org])
       determine_auth(for: :campaign)
       resolve(&Resolvers.Campaign.return_from_context/3)
     end
