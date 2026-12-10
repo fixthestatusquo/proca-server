@@ -7,8 +7,8 @@ defmodule ProcaWeb.Resolvers.AuthResolver do
   - when option is `[from  :org | :campaign | :action_page]` it will find auth for :org, :campaign, :action_page from context
   """
   @behaviour Absinthe.Middleware
-  alias Proca.Auth
   alias Absinthe.Resolution
+  alias Proca.Auth
 
   @impl true
   def call(resolution, for: :result) do
@@ -17,7 +17,7 @@ defmodule ProcaWeb.Resolvers.AuthResolver do
   end
 
   @impl true
-  def call(resolution, for: type) when type in [:org, :campaign, :action_page] do
+  def call(resolution, for: type) when type in [:org, :campaign, :action_page, :target] do
     resolution
     |> get_auth_for_value(resolution.context[type])
   end

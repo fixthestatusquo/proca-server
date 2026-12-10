@@ -80,6 +80,7 @@
     * [StripeSubscriptionInput](#stripesubscriptioninput)
     * [TargetEmailInput](#targetemailinput)
     * [TargetInput](#targetinput)
+    * [TargetUpdateInput](#targetupdateinput)
     * [TrackingInput](#trackinginput)
     * [UserDetailsInput](#userdetailsinput)
   * [Enums](#enums)
@@ -88,6 +89,7 @@
     * [DonationFrequencyUnit](#donationfrequencyunit)
     * [DonationSchema](#donationschema)
     * [EmailStatus](#emailstatus)
+    * [OutdatedTargets](#outdatedtargets)
     * [Queue](#queue)
     * [ServiceName](#servicename)
     * [Status](#status)
@@ -353,6 +355,33 @@ Organization api (authenticated)
 <td>
 
 Name of organisation
+
+</td>
+</tr>
+<tr>
+<td colspan="2" valign="top"><strong>target</strong></td>
+<td valign="top"><a href="#target">Target</a></td>
+<td>
+
+Get one MTT target of a campaign, by id or external_id
+
+</td>
+</tr>
+<tr>
+<td colspan="2" align="right" valign="top">id</td>
+<td valign="top"><a href="#string">String</a></td>
+<td>
+
+Get by target id
+
+</td>
+</tr>
+<tr>
+<td colspan="2" align="right" valign="top">externalId</td>
+<td valign="top"><a href="#string">String</a></td>
+<td>
+
+Get by target external_id
 
 </td>
 </tr>
@@ -1643,11 +1672,49 @@ Id of campaign these targets are added to
 </td>
 </tr>
 <tr>
-<td colspan="2" align="right" valign="top">replace</td>
-<td valign="top"><a href="#boolean">Boolean</a></td>
+<td colspan="2" align="right" valign="top">outdatedTargets</td>
+<td valign="top"><a href="#outdatedtargets">OutdatedTargets</a></td>
 <td>
 
-Remove targets not existing in this upsert (if false, upsert will merge with omitted targets)
+Action to perform on targets missing in targets list
+
+</td>
+</tr>
+<tr>
+<td colspan="2" valign="top"><strong>updateTarget</strong></td>
+<td valign="top"><a href="#privatetarget">PrivateTarget</a>!</td>
+<td>
+
+Update one target of a campaign. Address it by id or external_id.
+Emails are merged by address, not replaced: listed emails are added or
+updated (including their status), unlisted ones are left untouched.
+
+</td>
+</tr>
+<tr>
+<td colspan="2" align="right" valign="top">id</td>
+<td valign="top"><a href="#string">String</a></td>
+<td>
+
+Target id
+
+</td>
+</tr>
+<tr>
+<td colspan="2" align="right" valign="top">externalId</td>
+<td valign="top"><a href="#string">String</a></td>
+<td>
+
+Target external_id
+
+</td>
+</tr>
+<tr>
+<td colspan="2" align="right" valign="top">input</td>
+<td valign="top"><a href="#targetupdateinput">TargetUpdateInput</a>!</td>
+<td>
+
+Target attributes to change
 
 </td>
 </tr>
@@ -5571,6 +5638,15 @@ Email of target
 
 </td>
 </tr>
+<tr>
+<td colspan="2" valign="top"><strong>emailStatus</strong></td>
+<td valign="top"><a href="#emailstatus">EmailStatus</a></td>
+<td>
+
+The status of email (normal or bouncing etc)
+
+</td>
+</tr>
 </tbody>
 </table>
 
@@ -5635,7 +5711,66 @@ Custom fields, stringified json
 <td valign="top">[<a href="#targetemailinput">TargetEmailInput</a>!]</td>
 <td>
 
-Email list of this target
+Full email list of this target. Existing emails not listed here are set to INACTIVE (not deleted). A BOUNCE, BLOCKED, SPAM or UNSUB status is kept even if the email is listed. Omit the field to leave the emails untouched.
+
+</td>
+</tr>
+</tbody>
+</table>
+
+### TargetUpdateInput
+
+<table>
+<thead>
+<tr>
+<th colspan="2" align="left">Field</th>
+<th align="left">Type</th>
+<th align="left">Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td colspan="2" valign="top"><strong>name</strong></td>
+<td valign="top"><a href="#string">String</a></td>
+<td>
+
+Name of target
+
+</td>
+</tr>
+<tr>
+<td colspan="2" valign="top"><strong>locale</strong></td>
+<td valign="top"><a href="#string">String</a></td>
+<td>
+
+Locale of this target (in which language do they read emails?)
+
+</td>
+</tr>
+<tr>
+<td colspan="2" valign="top"><strong>area</strong></td>
+<td valign="top"><a href="#string">String</a></td>
+<td>
+
+Area of the target
+
+</td>
+</tr>
+<tr>
+<td colspan="2" valign="top"><strong>fields</strong></td>
+<td valign="top"><a href="#json">Json</a></td>
+<td>
+
+Custom fields, stringified json
+
+</td>
+</tr>
+<tr>
+<td colspan="2" valign="top"><strong>emails</strong></td>
+<td valign="top">[<a href="#targetemailinput">TargetEmailInput</a>!]</td>
+<td>
+
+Email list of this target. Emails are matched by address: the ones listed are added or updated (including their status), the ones not listed are left untouched. To retire an email set its emailStatus to INACTIVE.
 
 </td>
 </tr>
@@ -5887,6 +6022,41 @@ This email was used and marked spam
 <td>
 
 This email was used and user unsubscribed
+
+</td>
+</tr>
+</tbody>
+</table>
+
+### OutdatedTargets
+
+<table>
+<thead>
+<th align="left">Value</th>
+<th align="left">Description</th>
+</thead>
+<tbody>
+<tr>
+<td valign="top"><strong>KEEP</strong></td>
+<td>
+
+Keep outdated targets
+
+</td>
+</tr>
+<tr>
+<td valign="top"><strong>DISABLE</strong></td>
+<td>
+
+Disable emails for outdated targets
+
+</td>
+</tr>
+<tr>
+<td valign="top"><strong>DELETE</strong></td>
+<td>
+
+Delete outdated targets (only possible for targets without any action)
 
 </td>
 </tr>

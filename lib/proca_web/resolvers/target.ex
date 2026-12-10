@@ -1,4 +1,8 @@
 defmodule ProcaWeb.Resolvers.Target do
+  @moduledoc """
+  Resolvers for target CRUD: single target update, and the bulk upsert with the
+  outdated targets handling.
+  """
   alias Ecto.Multi
   alias Proca.Target
   alias Proca.TargetEmail
@@ -8,7 +12,25 @@ defmodule ProcaWeb.Resolvers.Target do
   import Ecto.Changeset
   alias Proca.Repo
 
-  def upsert_targets(_p, params = %{targets: targets, campaign_id: campaign_id}, _) do
+  def return_from_context(_, _, %{context: %{target: t}}) do
+    {:ok, t}
+  end
+
+  def update_target(_, %{input: attrs}, %{context: %{target: target}}) do
+    chset =
+      Target.upsert_one(
+        Map.put(attrs, :external_id, target.external_id),
+        %{target.external_id => target},
+        :merge
+      )
+
+    case Repo.insert_or_update(chset) do
+      {:ok, updated} -> {:ok, updated}
+      {:error, error} -> {:error, Helper.format_errors(error)}
+    end
+  end
+
+  def upsert_targets(_p, %{targets: targets, campaign_id: campaign_id} = params, _) do
     outdated_targets = Map.get(params, :outdated_targets, :keep)
 
     result =
@@ -53,12 +75,7 @@ defmodule ProcaWeb.Resolvers.Target do
       |> Enum.flat_map(& &1.emails)
       |> Enum.filter(&(&1.email_status in [:none, :active]))
       |> Enum.map(&TargetEmail.changeset(&1, %{email_status: :inactive}))
-      |> Enum.reduce_while({:ok, 0}, fn chset, {:ok, changed_count} ->
-        case repo.update(chset) do
-          {:ok, _changed} -> {:cont, {:ok, changed_count + 1}}
-          {:error, _errors} = e -> {:halt, e}
-        end
-      end)
+      |> run_all(repo, fn repo, chset -> repo.update(chset) end)
     end)
   end
 
@@ -70,24 +87,22 @@ defmodule ProcaWeb.Resolvers.Target do
       from(t in Target, where: t.campaign_id == ^campaign_id and t.external_id not in ^ext_ids)
       |> repo.all()
       |> Enum.map(&Target.deleteset/1)
-      |> Enum.reduce_while({:ok, 0}, fn tar, {:ok, deleted_count} ->
-        case repo.delete(tar) do
-          {:ok, _deleted} -> {:cont, {:ok, deleted_count + 1}}
-          {:error, _errors} = e -> {:halt, e}
-        end
-      end)
+      |> run_all(repo, fn repo, tar -> repo.delete(tar) end)
     end)
   end
 
-  def list(_, %{campaign_id: campaign_id}, _) do
-    targets =
-      Target
-      |> where(campaign_id: ^campaign_id)
-      |> preload(:emails)
-      |> Repo.all()
+  # Runs fun on every element, counting successes. Stops and returns the first error.
+  defp run_all([], _repo, _fun), do: {:ok, 0}
 
-    {:ok, targets}
+  defp run_all([item | rest], repo, fun) do
+    case fun.(repo, item) do
+      {:ok, _} -> count(run_all(rest, repo, fun))
+      error -> error
+    end
   end
+
+  defp count({:ok, n}), do: {:ok, n + 1}
+  defp count(error), do: error
 
   # Upserts targets given in `targets` list of attributes, for `campaign_id`
   # For each target calls Target.upsert()

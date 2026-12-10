@@ -4,10 +4,11 @@ defmodule ProcaWeb.Resolvers.Campaign do
   """
   import Ecto.Query
   import Proca.Repo
-  alias Proca.Auth
-  alias Proca.{Campaign, ActionPage, Org, Confirm}
-  alias ProcaWeb.Helper
   alias Ecto.Multi
+  alias Proca.Auth
+  alias Proca.{ActionPage, Campaign, Confirm, Org}
+  alias Proca.Server.Stats
+  alias ProcaWeb.Helper
 
   @preload_query [preload: [:org, :targets]]
 
@@ -47,12 +48,12 @@ defmodule ProcaWeb.Resolvers.Campaign do
   def stats(campaign, _a, _c) do
     :telemetry.execute([:api, :supporter_count], %{count: 1}, %{})
 
-    %Proca.Server.Stats{
+    %Stats{
       supporters: supporters,
       action: at_cts,
       area: supporters_by_areas,
       org: supporter_count_by_org
-    } = Proca.Server.Stats.stats(campaign.id)
+    } = Stats.stats(campaign.id)
 
     {:ok,
      %{
@@ -65,7 +66,9 @@ defmodule ProcaWeb.Resolvers.Campaign do
   end
 
   def targets(campaign, _a, _c) do
-    t = Proca.Target.all(campaign: campaign, preload: [:emails])
+    # campaign is preloaded so Target.resolve_type can tell an org staffer from
+    # the public
+    t = Proca.Target.all(campaign: campaign, preload: [:emails, :campaign])
 
     {:ok, t}
   end

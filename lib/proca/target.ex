@@ -99,27 +99,55 @@ defmodule Proca.Target do
     Enum.map(input, &upsert_one(&1, records_map))
   end
 
-  def upsert_one(input, records_by_external_id) do
+  # mode decides what happens to existing emails that are not in input:
+  #   :sync  (upsertTargets) the input is the full list: missing sendable
+  #          emails become :inactive
+  #   :merge (updateTarget)  only the listed emails change
+  def upsert_one(input, records_by_external_id, mode \\ :sync) when mode in [:sync, :merge] do
     record = records_by_external_id[input[:external_id]] || %Target{emails: [], campaign: nil}
 
     change = Target.changeset(record, input)
 
     case input[:emails] do
-      nil ->
-        change
-
-      emails ->
-        emails =
-          for input <- emails do
-            case Enum.find(record.emails, fn %{email: e} -> e == input.email end) do
-              %TargetEmail{} = te -> TargetEmail.changeset(te, input)
-              nil -> TargetEmail.changeset(%TargetEmail{}, input)
-            end
-          end
-
-        put_assoc(change, :emails, emails)
+      nil -> change
+      emails -> put_assoc(change, :emails, merge_emails(record.emails, emails, mode))
     end
   end
+
+  # do not undo statuses set by delivery feedback;
+  @feedback_statuses [:bounce, :blocked, :spam, :unsub]
+
+  defp merge_emails(existing, input, mode) do
+    updated =
+      for attrs <- input do
+        case Enum.find(existing, &(normalize(&1.email) == normalize(attrs.email))) do
+          %TargetEmail{} = te -> TargetEmail.changeset(te, listed_attrs(te, attrs, mode))
+          nil -> TargetEmail.changeset(%TargetEmail{}, attrs)
+        end
+      end
+
+    addresses = for attrs <- input, do: normalize(attrs.email)
+
+    kept =
+      for te <- existing, normalize(te.email) not in addresses do
+        if mode == :sync and te.email_status in [:none, :active],
+          do: TargetEmail.changeset(te, %{email_status: :inactive}),
+          else: te
+      end
+
+    kept ++ updated
+  end
+
+  defp listed_attrs(%TargetEmail{email_status: status}, attrs, :sync)
+       when status in @feedback_statuses,
+       do: Map.delete(attrs, :email_status)
+
+  defp listed_attrs(%TargetEmail{email_status: :inactive}, attrs, :sync),
+    do: Map.put_new(attrs, :email_status, :none)
+
+  defp listed_attrs(_te, attrs, _mode), do: attrs
+
+  defp normalize(email), do: email |> String.downcase() |> String.trim()
 
   # ponytail: disable on the FIRST soft bounce for now - Mailjet reputation is at
   # risk (30% soft bounce rate); raise the threshold once the rate recovers, the
@@ -152,8 +180,7 @@ defmodule Proca.Target do
       "Soft bounce ##{count} for target email #{target_email.email}: #{params[:error] || "no reason given"}"
     )
 
-    status =
-      if count >= @max_soft_bounces, do: :bounce, else: target_email.email_status
+    status = if count >= @max_soft_bounces, do: :bounce, else: target_email.email_status
 
     Repo.update!(
       change(target_email,

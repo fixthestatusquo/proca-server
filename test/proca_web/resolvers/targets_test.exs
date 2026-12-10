@@ -3,10 +3,10 @@ defmodule ProcaWeb.TargetsTest do
 
   import Proca.StoryFactory, only: [red_story: 0]
 
-  alias ProcaWeb.Resolvers.Target
+  alias Proca.Action.{Message, MessageContent}
   alias Proca.Campaign
   alias Proca.Factory
-  alias Proca.Action.{Message, MessageContent}
+  alias ProcaWeb.Resolvers.Target
 
   setup do
     red_story()
@@ -64,6 +64,74 @@ defmodule ProcaWeb.TargetsTest do
                %{targets: targets, outdated_targets: :disable, campaign_id: red_campaign.id},
                nil
              )
+  end
+
+  describe "upsert email sync" do
+    defp sync(campaign, emails) do
+      assert {:ok, [target]} =
+               Target.upsert_targets(
+                 nil,
+                 %{
+                   campaign_id: campaign.id,
+                   targets: [%{external_id: "sync-1", name: "Sync", emails: emails}]
+                 },
+                 nil
+               )
+
+      statuses(target.id)
+    end
+
+    defp statuses(target_id) do
+      Proca.Target.one(id: target_id, preload: [:emails]).emails
+      |> Enum.map(&{&1.email, &1.email_status})
+      |> Enum.sort()
+    end
+
+    test "an email missing from the list becomes inactive, not deleted", %{
+      red_campaign: red_campaign
+    } do
+      sync(red_campaign, [%{email: "old@example.org"}])
+
+      assert sync(red_campaign, [%{email: "new@example.org"}]) == [
+               {"new@example.org", :none},
+               {"old@example.org", :inactive}
+             ]
+    end
+
+    test "an inactive email listed again is sendable again", %{red_campaign: red_campaign} do
+      sync(red_campaign, [%{email: "back@example.org"}])
+      sync(red_campaign, [%{email: "other@example.org"}])
+
+      assert sync(red_campaign, [%{email: "back@example.org"}]) == [
+               {"back@example.org", :none},
+               {"other@example.org", :inactive}
+             ]
+    end
+
+    test "a bounced email stays bounced, listed or not", %{red_campaign: red_campaign} do
+      [{"dead@example.org", :none}, {"gone@example.org", :none}] =
+        sync(red_campaign, [%{email: "dead@example.org"}, %{email: "gone@example.org"}])
+
+      Proca.Repo.update_all(Proca.TargetEmail, set: [email_status: :bounce])
+
+      assert sync(red_campaign, [%{email: "dead@example.org", email_status: :none}]) == [
+               {"dead@example.org", :bounce},
+               {"gone@example.org", :bounce}
+             ]
+    end
+
+    test "omitting emails leaves them untouched", %{red_campaign: red_campaign} do
+      sync(red_campaign, [%{email: "stay@example.org"}])
+
+      assert {:ok, [target]} =
+               Target.upsert_targets(
+                 nil,
+                 %{campaign_id: red_campaign.id, targets: [%{external_id: "sync-1", name: "S"}]},
+                 nil
+               )
+
+      assert statuses(target.id) == [{"stay@example.org", :none}]
+    end
   end
 
   test "adds and update targets to campaign", %{
@@ -136,7 +204,9 @@ defmodule ProcaWeb.TargetsTest do
     target = Enum.find(red_camp.targets, fn %{external_id: x} -> x == "t1" end)
 
     assert target.name == "Updated Test Target"
-    assert Enum.count(target.emails) == 1
-    assert [%{email_status: :unsub} | _] = target.emails
+    # the email not listed in input is retired, not deleted
+    assert Enum.find(target.emails, &(&1.email == "test@html.1234")).email_status == :inactive
+
+    assert Enum.find(target.emails, &(&1.email == "test@html.123")).email_status == :unsub
   end
 end
