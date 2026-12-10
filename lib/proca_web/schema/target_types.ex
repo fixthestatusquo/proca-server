@@ -34,7 +34,12 @@ defmodule ProcaWeb.Schema.TargetTypes do
     field :area, :string
     @desc "Custom fields, stringified json"
     field :fields, :json
-    @desc "Email list of this target"
+
+    @desc """
+    Full email list of this target. Existing emails not listed here are set to
+    INACTIVE (not deleted). A BOUNCE, BLOCKED, SPAM or UNSUB status is kept even
+    if the email is listed. Omit the field to leave the emails untouched.
+    """
     field :emails, list_of(non_null(:target_email_input))
   end
 

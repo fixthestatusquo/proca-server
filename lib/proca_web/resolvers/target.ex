@@ -20,7 +20,8 @@ defmodule ProcaWeb.Resolvers.Target do
     chset =
       Target.upsert_one(
         Map.put(attrs, :external_id, target.external_id),
-        %{target.external_id => target}
+        %{target.external_id => target},
+        :merge
       )
 
     case Repo.insert_or_update(chset) do

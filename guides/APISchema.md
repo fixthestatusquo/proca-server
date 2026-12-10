@@ -5711,7 +5711,7 @@ Custom fields, stringified json
 <td valign="top">[<a href="#targetemailinput">TargetEmailInput</a>!]</td>
 <td>
 
-Email list of this target
+Full email list of this target. Existing emails not listed here are set to INACTIVE (not deleted). A BOUNCE, BLOCKED, SPAM or UNSUB status is kept even if the email is listed. Omit the field to leave the emails untouched.
 
 </td>
 </tr>
