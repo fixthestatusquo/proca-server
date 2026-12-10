@@ -1,6 +1,29 @@
 defmodule Proca.Target do
   @moduledoc """
   Target represents a target of a campaign, and contains information about the Target
+
+  ## Emails: sync vs merge
+
+  `upsertTargets` (sync, `upsert_one/3` with `:sync`) treats the email list as
+  the full truth for each target it contains:
+
+  | email       | currently                         | after the sync                 |
+  |-------------|-----------------------------------|--------------------------------|
+  | listed, new | -                                 | the status given, or `NONE`    |
+  | listed      | `INACTIVE`                        | the status given, or `NONE`    |
+  | listed      | `BOUNCE`/`BLOCKED`/`SPAM`/`UNSUB` | unchanged                      |
+  | listed      | other                             | the status given, or unchanged |
+  | not listed  | `NONE`/`ACTIVE`                   | `INACTIVE`                     |
+  | not listed  | other                             | unchanged                      |
+
+  Rows are never deleted. A target sent without `emails` keeps its emails.
+
+  `updateTarget` (merge, `:merge`) changes only the listed emails and can set
+  any status, so an admin can reactivate a bounced address by hand.
+
+  When they disagree, the sync wins: if an address retired with `updateTarget`
+  is still in the list sent to `upsertTargets`, the next sync makes it `NONE`
+  again. Remove it from the source list too.
   """
 
   use Ecto.Schema
@@ -99,10 +122,7 @@ defmodule Proca.Target do
     Enum.map(input, &upsert_one(&1, records_map))
   end
 
-  # mode decides what happens to existing emails that are not in input:
-  #   :sync  (upsertTargets) the input is the full list: missing sendable
-  #          emails become :inactive
-  #   :merge (updateTarget)  only the listed emails change
+  # mode: :sync (upsertTargets) or :merge (updateTarget), see moduledoc
   def upsert_one(input, records_by_external_id, mode \\ :sync) when mode in [:sync, :merge] do
     record = records_by_external_id[input[:external_id]] || %Target{emails: [], campaign: nil}
 
