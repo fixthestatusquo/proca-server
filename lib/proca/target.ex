@@ -56,7 +56,10 @@ defmodule Proca.Target do
     |> cast(attrs, [:name, :locale, :campaign_id, :fields, :area, :external_id])
     |> validate_required([:name, :external_id])
     |> validate_flat_map(:fields)
-    |> unique_constraint(:external_id)
+    |> unique_constraint(:external_id,
+      name: :targets_campaign_id_external_id_index,
+      message: "already used in this campaign"
+    )
     |> validate_format(:locale, ~r/^[a-z]{2}(_[A-Z]{2})?$/)
     |> check_constraint(:fields, name: :max_fields_size, message: "should be at most 5KB")
   end
@@ -95,6 +98,14 @@ defmodule Proca.Target do
     |> all(kw)
   end
 
+  def all(query, [{:campaign_id, campaign_id} | kw]) do
+    import Ecto.Query, only: [where: 3]
+
+    query
+    |> where([t], t.campaign_id == ^campaign_id)
+    |> all(kw)
+  end
+
   def all(query, [{:campaign, c} | kw]) do
     import Ecto.Query
 
@@ -103,23 +114,18 @@ defmodule Proca.Target do
     |> all(kw)
   end
 
-  def upsert(input, records_by_external_id \\ nil)
-
-  def upsert(input, nil) when is_map(input) do
-    record = one(external_id: input.external_id, preload: [:emails, :campaign])
-    upsert_one(input, %{input.external_id => record})
-  end
-
-  def upsert(input, nil) when is_list(input) do
+  # external_id is unique per campaign, so existing targets are looked up in
+  # campaign_id only: a target of another campaign is never matched
+  def upsert(input, campaign_id) when is_list(input) do
     ids = get_in(input, [Access.all(), :external_id])
-    records = all(external_ids: ids, preload: [:emails, :campaign])
+    records = all(campaign_id: campaign_id, external_ids: ids, preload: [:emails, :campaign])
 
     records_map =
       for rec <- records, into: %{} do
         {rec.external_id, rec}
       end
 
-    Enum.map(input, &upsert_one(&1, records_map))
+    Enum.map(input, &upsert_one(Map.put(&1, :campaign_id, campaign_id), records_map))
   end
 
   # mode: :sync (upsertTargets) or :merge (updateTarget), see moduledoc
