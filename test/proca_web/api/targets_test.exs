@@ -7,8 +7,8 @@ defmodule ProcaWeb.Api.TargetsTest do
   alias Proca.{Factory, Repo, Target}
 
   @update """
-  mutation Update($id: String, $externalId: String, $input: TargetUpdateInput!) {
-    updateTarget(id: $id, externalId: $externalId, input: $input) {
+  mutation Update($id: String, $externalId: String, $campaignId: Int, $input: TargetUpdateInput!) {
+    updateTarget(id: $id, externalId: $externalId, campaignId: $campaignId, input: $input) {
       id name externalId locale area fields
       emails { email emailStatus }
     }
@@ -27,8 +27,8 @@ defmodule ProcaWeb.Api.TargetsTest do
   """
 
   @target """
-  query Target($externalId: String) {
-    target(externalId: $externalId) {
+  query Target($externalId: String, $campaignId: Int) {
+    target(externalId: $externalId, campaignId: $campaignId) {
       id name
       ... on PrivateTarget { emails { email emailStatus } }
     }
@@ -52,7 +52,11 @@ defmodule ProcaWeb.Api.TargetsTest do
     Repo.all(from(te in Proca.TargetEmail, where: te.target_id == ^id, order_by: te.email))
   end
 
-  test "updates target attributes, addressed by external id", %{conn: conn, red_owner: owner} do
+  test "updates target attributes, addressed by external id", %{
+    conn: conn,
+    red_campaign: campaign,
+    red_owner: owner
+  } do
     assert %{"data" => %{"updateTarget" => updated}} =
              conn
              |> auth_api_post(
@@ -60,6 +64,7 @@ defmodule ProcaWeb.Api.TargetsTest do
                  query: @update,
                  variables: %{
                    externalId: "t-1",
+                   campaignId: campaign.id,
                    input: %{name: "New name", locale: "it", area: "IT", fields: ~s({"party":"x"})}
                  }
                },
@@ -84,7 +89,11 @@ defmodule ProcaWeb.Api.TargetsTest do
                |> auth_api_post(
                  %{
                    query: @update,
-                   variables: %{externalId: target.external_id, input: %{emails: emails}}
+                   variables: %{
+                     externalId: target.external_id,
+                     campaignId: target.campaign_id,
+                     input: %{emails: emails}
+                   }
                  },
                  owner.user
                )
@@ -148,7 +157,11 @@ defmodule ProcaWeb.Api.TargetsTest do
              |> auth_api_post(
                %{
                  query: @update,
-                 variables: %{externalId: target.external_id, input: %{name: "Hijacked"}}
+                 variables: %{
+                   externalId: target.external_id,
+                   campaignId: target.campaign_id,
+                   input: %{name: "Hijacked"}
+                 }
                },
                other.user
              )
@@ -201,12 +214,62 @@ defmodule ProcaWeb.Api.TargetsTest do
     assert %{"data" => %{"target" => t}} =
              conn
              |> auth_api_post(
-               %{query: @target, variables: %{externalId: target.external_id}},
+               %{
+                 query: @target,
+                 variables: %{externalId: target.external_id, campaignId: target.campaign_id}
+               },
                owner.user
              )
              |> json_response(200)
 
     assert t["id"] == target.id
     assert is_list(t["emails"])
+  end
+
+  test "external id without campaign id is rejected", %{
+    conn: conn,
+    target: target,
+    red_owner: owner
+  } do
+    assert %{"errors" => [error]} =
+             conn
+             |> auth_api_post(
+               %{
+                 query: @update,
+                 variables: %{externalId: target.external_id, input: %{name: "x"}}
+               },
+               owner.user
+             )
+             |> json_response(200)
+
+    assert error["message"] =~ "external_id requires campaign_id"
+  end
+
+  test "external id is looked up in the given campaign only", %{
+    conn: conn,
+    target: target,
+    red_owner: owner,
+    yellow_campaign: other_campaign
+  } do
+    other =
+      Factory.insert(:target,
+        campaign: other_campaign,
+        external_id: target.external_id,
+        name: "Other campaign"
+      )
+
+    assert %{"data" => %{"target" => t}} =
+             conn
+             |> auth_api_post(
+               %{
+                 query: @target,
+                 variables: %{externalId: target.external_id, campaignId: target.campaign_id}
+               },
+               owner.user
+             )
+             |> json_response(200)
+
+    assert t["id"] == target.id
+    refute t["id"] == other.id
   end
 end

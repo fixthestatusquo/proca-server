@@ -26,7 +26,7 @@ defmodule ProcaWeb.Schema.TargetTypes do
   input_object :target_input do
     @desc "Name of target"
     field :name, :string
-    @desc "unique external_id of target, used to upsert target"
+    @desc "external_id of target, unique within the campaign, used to upsert target"
     field :external_id, non_null(:string)
     @desc "Locale of this target (in which language do they read emails?)"
     field :locale, :string
@@ -65,7 +65,7 @@ defmodule ProcaWeb.Schema.TargetTypes do
     field :id, non_null(:string)
     @desc "Name of target"
     field :name, non_null(:string)
-    @desc "unique external_id of target, used to upsert target"
+    @desc "external_id of target, unique within the campaign, used to upsert target"
     field :external_id, non_null(:string)
     @desc "Locale of this target (in which language do they read emails?)"
     field :locale, :string
@@ -107,14 +107,21 @@ defmodule ProcaWeb.Schema.TargetTypes do
   end
 
   object :target_queries do
-    @desc "Get one MTT target of a campaign, by id or external_id"
+    @desc "Get one MTT target of a campaign, by id, or by external_id and campaign_id"
     field :target, :target do
       @desc "Get by target id"
       arg(:id, :string)
-      @desc "Get by target external_id"
+      @desc "Get by target external_id (requires campaign_id)"
       arg(:external_id, :string)
+      @desc "Campaign of the target, required with external_id"
+      arg(:campaign_id, :integer)
 
-      load(:target, by: [:id, :external_id], preload: [:emails, :campaign])
+      load(:target,
+        by: [:id, :external_id],
+        scope: [campaign_id: [:external_id]],
+        preload: [:emails, :campaign]
+      )
+
       determine_auth(for: :target)
       allow([:change_campaign_settings])
 
@@ -143,19 +150,27 @@ defmodule ProcaWeb.Schema.TargetTypes do
     end
 
     @desc """
-    Update one target of a campaign. Address it by id or external_id.
+    Update one target of a campaign. Address it by id, or by external_id and
+    campaign_id.
     Emails are merged by address, not replaced: listed emails are added or
     updated (including their status), unlisted ones are left untouched.
     """
     field :update_target, type: non_null(:private_target) do
       @desc "Target id"
       arg(:id, :string)
-      @desc "Target external_id"
+      @desc "Target external_id (requires campaign_id)"
       arg(:external_id, :string)
+      @desc "Campaign of the target, required with external_id"
+      arg(:campaign_id, :integer)
       @desc "Target attributes to change"
       arg(:input, non_null(:target_update_input))
 
-      load(:target, by: [:id, :external_id], preload: [:emails, :campaign])
+      load(:target,
+        by: [:id, :external_id],
+        scope: [campaign_id: [:external_id]],
+        preload: [:emails, :campaign]
+      )
+
       determine_auth(for: :target)
       allow([:change_campaign_settings])
 
