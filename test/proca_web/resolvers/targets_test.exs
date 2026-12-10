@@ -209,4 +209,43 @@ defmodule ProcaWeb.TargetsTest do
 
     assert Enum.find(target.emails, &(&1.email == "test@html.123")).email_status == :unsub
   end
+
+  describe "external id is unique per campaign" do
+    defp upsert(campaign, targets) do
+      Target.upsert_targets(nil, %{campaign_id: campaign.id, targets: targets}, nil)
+    end
+
+    test "upserting an external id used in another campaign leaves that target alone", %{
+      red_campaign: red_campaign,
+      yellow_campaign: yellow_campaign
+    } do
+      {:ok, [red]} =
+        upsert(red_campaign, [
+          %{external_id: "mep-123", name: "Red", emails: [%{email: "red@example.org"}]}
+        ])
+
+      {:ok, [yellow]} =
+        upsert(yellow_campaign, [
+          %{external_id: "mep-123", name: "Yellow", emails: [%{email: "yellow@example.org"}]}
+        ])
+
+      refute yellow.id == red.id
+      assert yellow.campaign_id == yellow_campaign.id
+
+      red = Proca.Target.one(id: red.id, preload: [:emails])
+      assert red.campaign_id == red_campaign.id
+      assert red.name == "Red"
+      assert [%{email: "red@example.org", email_status: :none}] = red.emails
+    end
+
+    test "the same external id in the same campaign updates the target", %{
+      red_campaign: red_campaign
+    } do
+      {:ok, [first]} = upsert(red_campaign, [%{external_id: "mep-1", name: "First"}])
+      {:ok, [second]} = upsert(red_campaign, [%{external_id: "mep-1", name: "Second"}])
+
+      assert second.id == first.id
+      assert second.name == "Second"
+    end
+  end
 end

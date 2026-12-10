@@ -108,8 +108,7 @@ defmodule ProcaWeb.Resolvers.Target do
   # For each target calls Target.upsert()
   defp upsert_all(multi, targets, campaign_id) do
     targets
-    |> Enum.map(&Map.put(&1, :campaign_id, campaign_id))
-    |> Target.upsert()
+    |> Target.upsert(campaign_id)
     |> Enum.reduce(multi, fn chset, multi ->
       Multi.insert_or_update(multi, {:target, get_field(chset, :external_id)}, chset)
     end)
