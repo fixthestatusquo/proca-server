@@ -471,6 +471,9 @@ type RootMutationType {
     "Should proca put action in custom delivery queue, so an external service can sync it?"
     customActionDeliver: Boolean
 
+    "Should proca add external ids of the MTT targets to delivered actions? Only works together with customActionDeliver"
+    customActionDeliverTarget: Boolean
+
     "Should proca put events in custom delivery queue, so an external service can sync it?"
     customEventDeliver: Boolean
 
@@ -1235,6 +1238,9 @@ type Processing {
 
   "Should proca put action in custom delivery queue, so an external service can sync it?"
   customActionDeliver: Boolean!
+
+  "Should proca add external ids of the MTT targets to delivered actions? Only works together with customActionDeliver"
+  customActionDeliverTarget: Boolean!
 
   "Should proca put events in custom delivery queue, so an external service can sync it?"
   customEventDeliver: Boolean!
