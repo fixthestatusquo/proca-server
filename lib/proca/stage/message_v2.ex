@@ -2,7 +2,9 @@ defmodule Proca.Stage.MessageV2 do
   alias Proca.Stage.MessageV1
   alias Proca.Stage.Support
   alias Proca.Repo
-  alias Proca.{Campaign, Contact, Supporter, PublicKey, ActionPage}
+  alias Proca.{Campaign, Contact, Supporter, PublicKey, ActionPage, Target}
+  alias Proca.Action.Message
+  import Ecto.Query, only: [from: 2]
 
   def action_data(action, stage \\ :deliver, org_id) do
     action =
@@ -43,7 +45,37 @@ defmodule Proca.Stage.MessageV2 do
       "privacy" => contact_privacy(action.supporter, contact, action.with_consent),
       "tracking" => MessageV1.tracking_data(action)
     }
+    |> put_targets(action, stage, org_id)
     |> put_action_meta(stage)
+  end
+
+  # External ids of the MTT targets the supporter wrote to. Only in deliver messages,
+  # only in the copy for the org that owns the action page, and only if that org
+  # has turned the setting on.
+  defp put_targets(data, action, :deliver, org_id) do
+    org = action.action_page.org
+
+    if org.id == org_id and org.custom_action_deliver and org.custom_action_deliver_target do
+      case target_external_ids(action.id) do
+        [] -> data
+        external_ids -> Map.put(data, "targetExternalIds", external_ids)
+      end
+    else
+      data
+    end
+  end
+
+  defp put_targets(data, _action, _stage, _org_id), do: data
+
+  defp target_external_ids(action_id) do
+    from(m in Message,
+      join: t in Target,
+      on: t.id == m.target_id,
+      where: m.action_id == ^action_id,
+      order_by: m.id,
+      select: t.external_id
+    )
+    |> Repo.all()
   end
 
   # TODO: Check where do we use action_page_data. In every place we use it check if we need all the data.

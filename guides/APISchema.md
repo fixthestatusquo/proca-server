@@ -1203,6 +1203,15 @@ Should proca put action in custom delivery queue, so an external service can syn
 </td>
 </tr>
 <tr>
+<td colspan="2" align="right" valign="top">customActionDeliverTarget</td>
+<td valign="top"><a href="#boolean">Boolean</a></td>
+<td>
+
+Should proca add external ids of the MTT targets to delivered actions? Only works together with customActionDeliver
+
+</td>
+</tr>
+<tr>
 <td colspan="2" align="right" valign="top">customEventDeliver</td>
 <td valign="top"><a href="#boolean">Boolean</a></td>
 <td>
@@ -3656,6 +3665,15 @@ Should proca put action in a custom queue, so an external service can do this?
 <td>
 
 Should proca put action in custom delivery queue, so an external service can sync it?
+
+</td>
+</tr>
+<tr>
+<td colspan="2" valign="top"><strong>customActionDeliverTarget</strong></td>
+<td valign="top"><a href="#boolean">Boolean</a>!</td>
+<td>
+
+Should proca add external ids of the MTT targets to delivered actions? Only works together with customActionDeliver
 
 </td>
 </tr>

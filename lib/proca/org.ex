@@ -57,6 +57,8 @@ defmodule Proca.Org do
     field :custom_supporter_confirm, :boolean, default: false
     field :custom_action_confirm, :boolean, default: false
     field :custom_action_deliver, :boolean, default: false
+    # add external ids of MTT targets to delivered actions, only with custom_action_deliver
+    field :custom_action_deliver_target, :boolean, default: false
     field :custom_event_deliver, :boolean, default: false
 
     belongs_to :event_backend, Proca.Service
@@ -110,6 +112,7 @@ defmodule Proca.Org do
       :custom_supporter_confirm,
       :custom_action_confirm,
       :custom_action_deliver,
+      :custom_action_deliver_target,
       :custom_event_deliver,
       :action_schema_version
     ])
