@@ -211,10 +211,17 @@ defmodule Proca.Factory do
       }
     ]
 
+    # campaign_id is NOT NULL: build a campaign unless one is given
+    campaign =
+      if Map.has_key?(attrs, :campaign_id),
+        do: nil,
+        else: Map.get(attrs, :campaign) || build(:campaign)
+
     %Proca.Target{
       external_id: sequence("external_id"),
       name: sequence("name"),
-      emails: emails
+      emails: emails,
+      campaign: campaign
     }
     |> merge_attributes(attrs)
     |> evaluate_lazy_attributes()

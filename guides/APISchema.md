@@ -363,7 +363,7 @@ Name of organisation
 <td valign="top"><a href="#target">Target</a></td>
 <td>
 
-Get one MTT target of a campaign, by id or external_id
+Get one MTT target of a campaign, by id, or by external_id and campaign_id
 
 </td>
 </tr>
@@ -381,7 +381,16 @@ Get by target id
 <td valign="top"><a href="#string">String</a></td>
 <td>
 
-Get by target external_id
+Get by target external_id (requires campaign_id)
+
+</td>
+</tr>
+<tr>
+<td colspan="2" align="right" valign="top">campaignId</td>
+<td valign="top"><a href="#int">Int</a></td>
+<td>
+
+Campaign of the target, required with external_id
 
 </td>
 </tr>
@@ -1694,7 +1703,8 @@ Action to perform on targets missing in targets list
 <td valign="top"><a href="#privatetarget">PrivateTarget</a>!</td>
 <td>
 
-Update one target of a campaign. Address it by id or external_id.
+Update one target of a campaign. Address it by id, or by external_id and
+campaign_id.
 Emails are merged by address, not replaced: listed emails are added or
 updated (including their status), unlisted ones are left untouched.
 
@@ -1714,7 +1724,16 @@ Target id
 <td valign="top"><a href="#string">String</a></td>
 <td>
 
-Target external_id
+Target external_id (requires campaign_id)
+
+</td>
+</tr>
+<tr>
+<td colspan="2" align="right" valign="top">campaignId</td>
+<td valign="top"><a href="#int">Int</a></td>
+<td>
+
+Campaign of the target, required with external_id
 
 </td>
 </tr>
@@ -3541,7 +3560,7 @@ Name of target
 <td valign="top"><a href="#string">String</a>!</td>
 <td>
 
-unique external_id of target, used to upsert target
+external_id of target, unique within the campaign, used to upsert target
 
 </td>
 </tr>
@@ -4079,7 +4098,7 @@ Name of target
 <td valign="top"><a href="#string">String</a>!</td>
 <td>
 
-unique external_id of target, used to upsert target
+external_id of target, unique within the campaign, used to upsert target
 
 </td>
 </tr>
@@ -5693,7 +5712,7 @@ Name of target
 <td valign="top"><a href="#string">String</a>!</td>
 <td>
 
-unique external_id of target, used to upsert target
+external_id of target, unique within the campaign, used to upsert target
 
 </td>
 </tr>
@@ -6618,7 +6637,7 @@ Name of target
 <td valign="top"><a href="#string">String</a>!</td>
 <td>
 
-unique external_id of target, used to upsert target
+external_id of target, unique within the campaign, used to upsert target
 
 </td>
 </tr>
