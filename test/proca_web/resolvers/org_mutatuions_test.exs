@@ -92,4 +92,31 @@ defmodule ProcaWeb.OrgMutationsTest do
              end)
     end
   end
+
+  describe "update_org_processing - custom_action_deliver_target" do
+    test "is off by default, can be saved and is returned in processing" do
+      org = Factory.insert(:org)
+
+      assert {:ok, %{custom_action_deliver_target: false}} =
+               ProcaWeb.Resolvers.Org.org_processing(org, %{}, %{})
+
+      assert {:ok, updated} =
+               ProcaWeb.Resolvers.Org.update_org_processing(
+                 0,
+                 %{
+                   name: org.name,
+                   custom_action_deliver: true,
+                   custom_action_deliver_target: true
+                 },
+                 %{context: %{org: org}}
+               )
+
+      assert {:ok, %{custom_action_deliver: true, custom_action_deliver_target: true}} =
+               ProcaWeb.Resolvers.Org.org_processing(
+                 Proca.Repo.reload!(updated),
+                 %{},
+                 %{}
+               )
+    end
+  end
 end

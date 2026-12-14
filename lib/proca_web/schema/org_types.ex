@@ -275,6 +275,9 @@ defmodule ProcaWeb.Schema.OrgTypes do
       @desc "Should proca put action in custom delivery queue, so an external service can sync it?"
       arg(:custom_action_deliver, :boolean)
 
+      @desc "Should proca add external ids of the MTT targets to delivered actions? Only works together with customActionDeliver"
+      arg(:custom_action_deliver_target, :boolean)
+
       @desc "Should proca put events in custom delivery queue, so an external service can sync it?"
       arg(:custom_event_deliver, :boolean)
 
@@ -516,6 +519,9 @@ defmodule ProcaWeb.Schema.OrgTypes do
     field :custom_action_confirm, non_null(:boolean)
     @desc "Should proca put action in custom delivery queue, so an external service can sync it?"
     field :custom_action_deliver, non_null(:boolean)
+
+    @desc "Should proca add external ids of the MTT targets to delivered actions? Only works together with customActionDeliver"
+    field :custom_action_deliver_target, non_null(:boolean)
     @desc "Should proca put events in custom delivery queue, so an external service can sync it?"
     field :custom_event_deliver, non_null(:boolean)
 
