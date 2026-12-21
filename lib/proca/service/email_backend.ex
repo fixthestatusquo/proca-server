@@ -223,7 +223,8 @@ defmodule Proca.Service.EmailBackend do
 
   Support these cases:
   1. No from set, and current org sends - use the org.email_from
-  2. No from set, and org sends via other org - set the orgs FROM, then pass to other clause to get a mixed format
+  2. No from set, and org sends via other org - send from the verified sending address (no SRS),
+     with the org's email_from as Reply-To (if reply_enabled)
   3. FROM set, we need to check the address - if email is different then sending one, replace FROM email with a mix.
 
   """
@@ -236,7 +237,16 @@ defmodule Proca.Service.EmailBackend do
 
   def determine_sender(email = %Email{from: nil}, org = %Org{email_backend: srv}) do
     %{org: via_org} = Proca.Repo.preload(srv, [:org])
-    Email.from(email, {org.title, org.email_from || via_org.email_from})
+    sending_from = srv.sending_from || via_org.email_from
+
+    email = Email.from(email, {org.title, sending_from})
+
+    # Replies go to the org, not to the system sending address
+    if org.email_from not in [nil, sending_from] do
+      maybe_add_reply(email, org.email_from, org.reply_enabled)
+    else
+      email
+    end
   end
 
   def determine_sender(
