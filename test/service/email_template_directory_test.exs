@@ -2,7 +2,7 @@ defmodule Proca.EmailTemplateDirectoryTest do
   use Proca.DataCase
   alias Proca.Service.EmailTemplateDirectory
   alias Proca.Service.EmailTemplate
-  alias Proca.Repo
+  alias Proca.{Org, Repo}
   alias Swoosh.Email
 
   setup do
@@ -56,5 +56,55 @@ defmodule Proca.EmailTemplateDirectoryTest do
     assert e2.subject == "Good day Henry"
     assert e2.html_body == "<p>Click here Henry: https://proca.app/123.</p>"
     assert e2.text_body == nil
+  end
+
+  # TestEmailBackend.list_templates plays the templates stored in the email account
+  # (it always has "thank_you")
+  describe "templates in the email account belong to the org that owns the account" do
+    setup %{org: org, template1: {t, _}} do
+      instance = Org.one([:instance])
+      system_backend = Factory.insert(:email_backend, org: instance)
+
+      Repo.insert!(t)
+
+      %{
+        instance: use_backend(instance, system_backend),
+        system_org: use_backend(org, system_backend)
+      }
+    end
+
+    test "org on the system backend lists only its own templates", %{system_org: org} do
+      assert EmailTemplateDirectory.list_names(org) == ["test@en"]
+    end
+
+    test "org on the system backend does not find the instance's templates by name", %{
+      system_org: org
+    } do
+      assert {:ok, %{name: "test"}} = EmailTemplateDirectory.by_name_reload(org, "test", "en")
+      assert EmailTemplateDirectory.by_name_reload(org, "thank_you", "en") == :not_found
+    end
+
+    test "instance org lists and finds the templates in its account", %{instance: instance} do
+      assert "thank_you" in EmailTemplateDirectory.list_names(instance)
+
+      assert {:ok, %{name: "thank_you"}} =
+               EmailTemplateDirectory.by_name_reload(instance, "thank_you")
+    end
+
+    test "org with its own account lists and finds the templates in it", %{org: org} do
+      org = use_backend(org, Factory.insert(:email_backend, org: org))
+      names = EmailTemplateDirectory.list_names(org)
+
+      assert "test@en" in names
+      assert "thank_you" in names
+      assert {:ok, %{name: "thank_you"}} = EmailTemplateDirectory.by_name_reload(org, "thank_you")
+    end
+  end
+
+  defp use_backend(org, service) do
+    org
+    |> Ecto.Changeset.change(email_backend_id: service.id)
+    |> Repo.update!()
+    |> Repo.preload([:email_backend], force: true)
   end
 end
