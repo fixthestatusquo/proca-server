@@ -99,6 +99,29 @@ defmodule Proca.EmailTemplateDirectoryTest do
       assert "thank_you" in names
       assert {:ok, %{name: "thank_you"}} = EmailTemplateDirectory.by_name_reload(org, "thank_you")
     end
+
+    test "ownership is checked on the account used for sending", %{
+      system_org: org,
+      instance: instance
+    } do
+      own = Factory.insert(:email_backend, org: org)
+
+      # the instance's templates are already cached
+      EmailTemplateDirectory.load_templates_sync(instance)
+
+      # sends through its own transactional account
+      sending = Org.for_transactional_email(%{org | transactional_email_backend: own})
+      assert sending.email_backend.id == own.id
+
+      assert {:ok, %{name: "thank_you"}} =
+               EmailTemplateDirectory.by_name_reload(sending, "thank_you")
+
+      # over the budget: back to the system account
+      own = %{own | transactional_email_budget: 0}
+      sending = Org.for_transactional_email(%{org | transactional_email_backend: own})
+      assert sending.email_backend.id == instance.email_backend.id
+      assert EmailTemplateDirectory.by_name_reload(sending, "thank_you") == :not_found
+    end
   end
 
   defp use_backend(org, service) do
