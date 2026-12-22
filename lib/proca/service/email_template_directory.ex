@@ -44,10 +44,10 @@ defmodule Proca.Service.EmailTemplateDirectory do
     {{org_id, tmpl.name, tmpl.locale}, tmpl}
   end
 
-  def delete_remote_templates(%Service{id: tb_id}) do
+  def delete_remote_templates(%Service{id: email_backend_id}) do
     spec =
       fun do
-        {{id, name}, template} when id == ^tb_id -> true
+        {{id, name}, template} when id == ^email_backend_id -> true
       end
 
     :ets.select_delete(table_name(:remote), spec)
@@ -59,12 +59,12 @@ defmodule Proca.Service.EmailTemplateDirectory do
   def load_templates(org) do
     org = Repo.preload(org, [:email_backend])
 
-    with tb when tb != nil <- org.email_backend,
+    with email_backend when email_backend != nil <- org.email_backend,
          {:ok, templates} <- EmailBackend.list_templates(org) do
-      delete_remote_templates(tb)
+      delete_remote_templates(email_backend)
 
       for t <- templates do
-        :ets.insert(table_name(:remote), remote_record(tb, t))
+        :ets.insert(table_name(:remote), remote_record(email_backend, t))
       end
 
       {:ok, length(templates)}
