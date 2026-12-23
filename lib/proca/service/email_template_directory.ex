@@ -44,10 +44,10 @@ defmodule Proca.Service.EmailTemplateDirectory do
     {{org_id, tmpl.name, tmpl.locale}, tmpl}
   end
 
-  def delete_remote_templates(%Org{email_backend_id: tb_id}) do
+  def delete_remote_templates(%Service{id: email_backend_id}) do
     spec =
       fun do
-        {{id, name}, template} when id == ^tb_id -> true
+        {{id, name}, template} when id == ^email_backend_id -> true
       end
 
     :ets.select_delete(table_name(:remote), spec)
@@ -59,12 +59,12 @@ defmodule Proca.Service.EmailTemplateDirectory do
   def load_templates(org) do
     org = Repo.preload(org, [:email_backend])
 
-    with tb when tb != nil <- org.email_backend,
+    with email_backend when email_backend != nil <- org.email_backend,
          {:ok, templates} <- EmailBackend.list_templates(org) do
-      delete_remote_templates(org)
+      delete_remote_templates(email_backend)
 
       for t <- templates do
-        :ets.insert(table_name(:remote), remote_record(tb, t))
+        :ets.insert(table_name(:remote), remote_record(email_backend, t))
       end
 
       {:ok, length(templates)}
@@ -154,25 +154,33 @@ defmodule Proca.Service.EmailTemplateDirectory do
     end
   end
 
-  def by_name_remote(org = %Org{email_backend_id: bid}, name, locale, reload)
-      when is_integer(bid) and is_bitstring(name) do
-    lookup = :ets.lookup(table_name(:remote), {bid, name})
+  def by_name_remote(org = %Org{}, name, locale, reload) when is_bitstring(name) do
+    with %Service{id: email_backend_id} <- own_email_backend(org) do
+      case :ets.lookup(table_name(:remote), {email_backend_id, name}) do
+        [{_key, tmpl}] ->
+          tmpl
 
-    case lookup do
-      [{_key, tmpl}] ->
-        tmpl
-
-      [] ->
-        if reload do
+        [] when reload ->
           load_templates_sync(org)
           by_name_remote(org, name, locale, false)
-        else
+
+        [] ->
           nil
-        end
+      end
     end
   end
 
   def by_name_remote(_, _, _, _), do: nil
+
+  # Templates in an email account belong only to the org that owns the account.
+  # An org using the system backend sends through the instance's account, but the
+  # templates in it are not the org's.
+  defp own_email_backend(org = %Org{id: org_id}) do
+    case Repo.preload(org, [:email_backend]).email_backend do
+      email_backend = %Service{org_id: ^org_id} -> email_backend
+      _ -> nil
+    end
+  end
 
   @doc """
   Lookup but if not found, reload the templates
@@ -218,18 +226,20 @@ defmodule Proca.Service.EmailTemplateDirectory do
     end)
   end
 
-  def list_names_remote(org = %Org{email_backend_id: bid}) when is_number(bid) do
-    load_templates_sync(org)
+  def list_names_remote(org = %Org{}) do
+    case own_email_backend(org) do
+      nil ->
+        []
 
-    spec =
-      fun do
-        {{id, ref}, %{name: n}} when id == ^bid -> n
-      end
+      %Service{id: email_backend_id} ->
+        load_templates_sync(org)
 
-    :ets.select(table_name(:remote), spec)
-  end
+        spec =
+          fun do
+            {{id, ref}, %{name: n}} when id == ^email_backend_id -> n
+          end
 
-  def list_names_remote(_) do
-    []
+        :ets.select(table_name(:remote), spec)
+    end
   end
 end
